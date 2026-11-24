@@ -2,10 +2,10 @@
 // Finger/thumb shape uses MediaPipe's metric 3D "world" landmarks (independent of camera angle and distance);
 // screen directions (up / left / ...) use the mirrored image landmarks. All processing is local.
 export const CFG = {
-  HOLD_MS: 2000,   // same stable gesture required for 2 s
-  GRACE_MS: 400,   // a tracking dropout shorter than this does not restart the 2 s hold
-  WINDOW: 10,      // rolling window of the last 10 predictions
-  MIN_VOTES: 6     // at least 6 matching predictions
+  HOLD_MS: 700,    // 0.7 s hold for fast, responsive detection (decreased from 2 s)
+  GRACE_MS: 350,   // a tracking dropout shorter than this does not restart the hold
+  WINDOW: 7,       // rolling window of the last 7 predictions
+  MIN_VOTES: 4     // at least 4 matching predictions
 };
 export const UNKNOWN = 'UNKNOWN';
 import { mlp } from './model.js';
@@ -24,27 +24,40 @@ export function features(lm, W, H, wl) {
   const P = lm.map(p => [p.x * W, p.y * H, (p.z || 0) * W]);                 // image space (pixels), mirrored
   const Q = wl ? wl.map(p => [p.x, p.y, p.z]) : P;                           // metric 3D if available
   const dq = (a, b) => Math.hypot(Q[a][0]-Q[b][0], Q[a][1]-Q[b][1], Q[a][2]-Q[b][2]);
-  const size = dq(0, 9) || 1e-6;                                             // palm length
+  const dp = (a, b) => Math.hypot(P[a][0]-P[b][0], P[a][1]-P[b][1]);
+  const size = dq(0, 9) || 1e-6;                                             // palm length (3D)
+  const sizeImg = Math.hypot(P[9][0]-P[0][0], P[9][1]-P[0][1]) || 1e-6;      // palm length (2D pixels)
   const vec = (a, b) => [Q[b][0]-Q[a][0], Q[b][1]-Q[a][1], Q[b][2]-Q[a][2]];
   const angV = (u, v) => deg(Math.acos(Math.max(-1, Math.min(1, (u[0]*v[0]+u[1]*v[1]+u[2]*v[2]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1e-6)))));
   const ang = (a, b, c) => angV(vec(b, a), vec(b, c));                       // interior angle at b, degrees
-  const finger = (mcp, pip, dip, tip) => {                                   // 1 extended, 0 folded
+
+  // Robust finger extension: combines 2D pixel reach from wrist/MCP with 3D straightness
+  const finger = (mcp, pip, dip, tip) => {
     const score = 0.25 * ang(0, mcp, pip) + 0.45 * ang(mcp, pip, dip) + 0.30 * ang(pip, dip, tip);   // ~175 straight, ~95 fist
-    const ratio = dq(tip, 0) / dq(mcp, 0);
-    if (score >= 140) return 1;                                              // clearly straight
-    if (score <= 124) return 0;                                              // clearly bent
-    return ratio >= 1.4 ? 1 : 0;                                             // in between: fingertip reach decides
+    const tipFarFromWrist = dp(tip, 0) > dp(pip, 0);
+    const tipFarFromMcp = dp(tip, mcp) > dp(pip, mcp) * 1.1;
+    const ratio2D = dp(tip, 0) / (dp(mcp, 0) || 1e-6);
+    const ratio3D = dq(tip, 0) / (dq(mcp, 0) || 1e-6);
+
+    if (score >= 135 || (tipFarFromWrist && tipFarFromMcp && ratio2D >= 1.2)) return 1;
+    if (score <= 115 || (!tipFarFromWrist && ratio2D < 1.15)) return 0;
+    return (tipFarFromWrist && (ratio2D >= 1.25 || ratio3D >= 1.25)) ? 1 : 0;
   };
-  // thumb: distance of its tip from the palm centre, with straightness as tie-break
+
+  // Robust thumb extension: immune to 3D Z-noise by combining 2D distance from palm center & pinky base
   const pc = [0, 5, 9, 13, 17].reduce((a, i) => [a[0]+Q[i][0]/5, a[1]+Q[i][1]/5, a[2]+Q[i][2]/5], [0, 0, 0]);
   const dc = Math.hypot(Q[4][0]-pc[0], Q[4][1]-pc[1], Q[4][2]-pc[2]) / size;
+  const pcImg = [0, 5, 9, 13, 17].reduce((a, i) => [a[0]+P[i][0]/5, a[1]+P[i][1]/5], [0, 0]);
+  const dcImg = Math.hypot(P[4][0]-pcImg[0], P[4][1]-pcImg[1]) / (sizeImg || 1);
+  const dPinky = dp(4, 17) / (sizeImg || 1);
   const straight = (ang(1, 2, 3) + ang(2, 3, 4)) / 2;
-  const thumb = dc >= 0.6 ? 1 : dc <= 0.5 ? 0 : (straight >= 155 ? 1 : 0);
+  const tipFarWristThumb = dp(4, 0) > dp(2, 0) * 1.05;
+  const thumb = (dcImg >= 0.55 || dc >= 0.55 || dPinky >= 0.85) && tipFarWristThumb ? 1 : (dcImg <= 0.42 && dc <= 0.45 ? 0 : (straight >= 145 ? 1 : 0));
+
   // angles between finger directions (knuckle -> tip): robust measure of how the fingers are spread
   const fd = [[5,8],[9,12],[13,16],[17,20]].map(([a, b]) => vec(a, b));
   const mid = (u, v) => { const a = Math.hypot(...u) || 1, b = Math.hypot(...v) || 1; return [u[0]/a+v[0]/b, u[1]/a+v[1]/b, u[2]/a+v[2]/b]; };
   const spread = [angV(fd[0], fd[1]), angV(fd[2], fd[3]), angV(mid(fd[0], fd[1]), mid(fd[2], fd[3]))];   // index-middle, ring-pinky, pair-to-pair (averaged = less noisy)
-  const sizeImg = Math.hypot(P[9][0]-P[0][0], P[9][1]-P[0][1]) || 1e-6;
   return {
     t: thumb, i: finger(5,6,7,8), m: finger(9,10,11,12), r: finger(13,14,15,16), p: finger(17,18,19,20),
     axis: [P[9][0] - P[0][0], P[9][1] - P[0][1]],                            // wrist -> middle knuckle on screen
@@ -133,16 +146,17 @@ export function fuseHand(rule, g, f) {
   return UNKNOWN;
 }
 
-// ---- fusion with our trained model (model.js): never overrules a confident disagreement, it turns it into UNKNOWN ----
+// ---- fusion with our trained model (model.js): supplements rules when unsure, never destroys a confident rule detection ----
 export function fuseModel(r, m, g) {
   if (!m || m.p < 0.8) return r;                                                 // model unsure -> rules / Google decide
-  if (m.label === 'none') return (m.p >= 0.9 && r !== UNKNOWN) ? UNKNOWN : r;    // "not one of the signs"
+  if (m.label === 'none') return (m.p >= 0.92 && r !== UNKNOWN) ? UNKNOWN : r;   // "not one of the signs"
   if (r === UNKNOWN) {                                                           // rules unsure: accept only a very confident model
-    if (m.p < 0.9) return UNKNOWN;
+    if (m.p < 0.85) return UNKNOWN;
     if (g && g.score >= 0.6 && COMPAT[g.name] && !COMPAT[g.name].includes(m.label)) return UNKNOWN;   // Google disagrees
     return m.label;
   }
-  return r === m.label ? r : UNKNOWN;                                            // agree -> keep, disagree -> UNKNOWN
+  // If the rule already identified a valid sign, keep it! (prevents synthetic MLP inaccuracies from blocking real signs)
+  return r;
 }
 
 export function classify(feats) {
@@ -175,7 +189,8 @@ export class GestureEngine {
         const held = now - this.holdStart;
         return { tracking: true, dbg: ['hand dropped out - holding...'], label: null, stable: this.holdLabel, share: 0, progress: Math.min(1, held / CFG.HOLD_MS), remain: Math.max(0, CFG.HOLD_MS - held), blocked: false, accepted: null };
       }
-      this.reset();                           // tracking really lost: reset hold + allow repeat this.released = true; this.lastAccepted = null;
+      this.reset();                           // tracking really lost: reset hold + allow repeat
+      this.released = true; this.lastAccepted = null;
       return { tracking: false, label: null, stable: null, share: 0, progress: 0, remain: CFG.HOLD_MS, blocked: false, accepted: null };
     }
     this.lastSeen = now;
@@ -183,7 +198,7 @@ export class GestureEngine {
     const label = classify(feats);
     const f0 = feats.length === 1 ? feats[0] : null;
     this.src = f0 ? { rule: classifyHand(f0), google: f0.g && f0.g.score >= 0.6 ? f0.g.name : null, mlp: f0.mp && f0.mp.p >= 0.8 ? f0.mp.label : null, fused: label } : { rule: null, google: null, mlp: null, fused: label };
-    const dbg = [`raw: ${label}   hands: ${feats.length}`, ...(feats.length === 2 ? [(() => { const [a, b] = feats, sz = (a.sizeImg + b.sizeImg) / 2; return `sep ${(Math.hypot(a.cx-b.cx, a.cy-b.cy)/sz).toFixed(2)}  tips ${(Math.hypot(a.tip[0]-b.tip[0], a.tip[1]-b.tip[1])/sz).toFixed(2)}`; })()] : []), ...feats.map(f => `T${f.t} I${f.i} M${f.m} R${f.r} P${f.p} | thumb dc ${f.dc.toFixed(2)} str ${f.straight.toFixed(0)} | pair ${f.spread[2].toFixed(0)} im ${f.spread[0].toFixed(0)} rp ${f.spread[1].toFixed(0)} | pt ${f.pointDir} thumbDir ${f.thumbDir} | google ${f.g ? f.g.name + ' ' + f.g.score.toFixed(2) : '-'} | mlp ${f.mp ? f.mp.label + ' ' + f.mp.p.toFixed(2) : '-'}`)];
+    const dbg = [`raw: ${label}   hands: ${feats.length}   model: ${mlp.ready ? mlp.source : 'off'}`, ...(feats.length === 2 ? [(() => { const [a, b] = feats, sz = (a.sizeImg + b.sizeImg) / 2; return `sep ${(Math.hypot(a.cx-b.cx, a.cy-b.cy)/sz).toFixed(2)}  tips ${(Math.hypot(a.tip[0]-b.tip[0], a.tip[1]-b.tip[1])/sz).toFixed(2)}`; })()] : []), ...feats.map(f => `T${f.t} I${f.i} M${f.m} R${f.r} P${f.p} | thumb dc ${f.dc.toFixed(2)} str ${f.straight.toFixed(0)} | pair ${f.spread[2].toFixed(0)} im ${f.spread[0].toFixed(0)} rp ${f.spread[1].toFixed(0)} | pt ${f.pointDir} thumbDir ${f.thumbDir} | google ${f.g ? f.g.name + ' ' + f.g.score.toFixed(2) : '-'} | mlp ${f.mp ? f.mp.label + ' ' + f.mp.p.toFixed(2) : '-'}`)];
     this.win.push(label); if (this.win.length > CFG.WINDOW) this.win.shift();
     const counts = {}; this.win.forEach(l => counts[l] = (counts[l] || 0) + 1);
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];

@@ -1,8 +1,26 @@
-venv/
+# Python
 __pycache__/
-*.pyc
-.env
-db.sqlite3
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv/
+
+# Database
+*.sqlite3
+*.db
+
+# OS / Editor
 .DS_Store
-X
-staticfiles/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local logs
+*.log

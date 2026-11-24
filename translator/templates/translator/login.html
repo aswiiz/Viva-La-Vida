@@ -1,6 +1,7 @@
 {% extends "translator/auth_base.html" %}
-{% block title %}Sign in{% endblock %}
+{% block title %}Login{% endblock %}
 {% block sub %}Welcome back{% endblock %}
 {% block tabin %}on{% endblock %}
-{% block submit %}Sign in{% endblock %}
+{% block submit %}Login{% endblock %}
 {% block swap %}New here? <a href="{% url 'signup' %}">Sign up</a>{% endblock %}
+{% block banner %}{% if user.is_authenticated %}<div class="fine" style="margin:12px 0 4px;color:var(--ink,#fff)">You are signed in as <b>{% if is_guest %}a guest{% else %}{{ user.first_name|default:user.username }}{% endif %}</b>.</div><a class="pill" href="{% url 'home' %}">Continue to the app</a><div class="fine" style="margin:10px 0 0">Or log in with another account / start a new guest session:</div>{% endif %}{% endblock %}

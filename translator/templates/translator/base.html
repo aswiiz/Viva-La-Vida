@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Sriracha&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'translator/css/style.css' %}">
 </head>
-<body data-auth="{% if user.is_authenticated %}1{% else %}0{% endif %}" data-csrf="{{ csrf_token }}" data-progress-url="{% url 'api_progress' %}" data-model-url="{% static 'translator/model/gesture_mlp.json' %}">
+<body data-auth="{% if user.is_authenticated %}1{% else %}0{% endif %}" data-csrf="{{ csrf_token }}" data-progress-url="{% url 'api_progress' %}" data-model-url="{% static 'translator/model/viva19_mlp.json' %}" data-replay-url="{% static 'translator/model/viva19_replay.json' %}">
 {% with page=request.resolver_match.url_name %}
 <div id="msgs" hidden>{% for m in messages %}<span>{{ m }}</span>{% endfor %}</div>
 
@@ -26,7 +26,8 @@
     <button class="mi s" id="mHelp" data-i="help">Help &amp; tips</button>
     <button class="mi s" id="mAbout" data-i="info">About</button>
     {% if user.is_authenticated %}
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="mi s" data-i="out">Sign out</button></form>
+    {% if is_guest %}<a class="mi s" href="{% url 'signup' %}" data-i="user">Create account</a>{% endif %}
+    <form method="post" action="{% url 'logout' %}"{% if is_guest %} onsubmit="return confirm('Guest progress is lost when you leave unless you create an account. Leave anyway?')"{% endif %}>{% csrf_token %}<button class="mi s" data-i="out">{% if is_guest %}Leave guest session{% else %}Sign out{% endif %}</button></form>
     {% else %}
     <a class="mi s" href="{% url 'login' %}" data-i="out">Sign in</a>
     {% endif %}

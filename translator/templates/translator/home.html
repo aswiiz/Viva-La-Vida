@@ -18,7 +18,7 @@
     <button class="b-r" id="clearTxt" data-i="hand">Clear Text</button>
     <button class="b-b" id="pauseBtn" data-i="pause"><span>Pause Camera</span></button>
   </div>
-  <div class="card tips"><div><h3>Tips</h3><p>Keep your hand within the frame. Try Hello ✊, 🖖, 👍 or both hands up 🙌. Hold each sign steady for 2 s to add it; release or change pose to repeat.</p></div><img src="{% static 'translator/img/logo.svg' %}" alt=""></div>
+  <div class="card tips"><div><h3>Tips</h3><p>Keep your hand within the frame. Try Hello ✊, 🖖, 👍 or both hands up 🙌. Hold each sign steady (~0.7s) to add it; release or change pose to repeat.</p></div><img src="{% static 'translator/img/logo.svg' %}" alt=""></div>
 </section>
 {% endblock %}
 {% block scripts %}<script type="module" src="{% static 'translator/js/home.js' %}"></script>{% endblock %}

@@ -3,7 +3,7 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const LS = {
   get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
 export const csrf = () => document.body.dataset.csrf || '';
 export const isAuth = () => document.body.dataset.auth === '1';
@@ -27,6 +27,6 @@ $('#mShare')?.addEventListener('click', async () => {
   try { await navigator.share({ title: 'viva la vida', url: location.origin }); }
   catch { navigator.clipboard?.writeText(location.origin); toast('Link copied'); }
 });
-$('#mHelp')?.addEventListener('click', () => { setDrawer(false); toast('Hold a sign steady for 2 s. Release or change pose to repeat it.'); });
+$('#mHelp')?.addEventListener('click', () => { setDrawer(false); toast('Hold a sign steady (~0.7s). Release or change pose to repeat it.'); });
 $('#mAbout')?.addEventListener('click', () => { setDrawer(false); toast('viva la vida · custom gesture translator · MediaPipe HandLandmarker'); });
 $$('#msgs span').forEach((m, i) => setTimeout(() => toast(m.textContent), i * 2600));

@@ -15,7 +15,8 @@
   <img class="lg" src="{% static 'translator/img/logo.svg' %}" alt="">
   <h1 class="script">viva la vida</h1>
   <div style="color:var(--mut);font-size:14px">{% block sub %}{% endblock %}</div>
-  <div class="tabs"><a href="{% url 'login' %}" class="{% block tabin %}{% endblock %}">Sign in</a><a href="{% url 'signup' %}" class="{% block tabup %}{% endblock %}">Sign up</a></div>
+  <div class="tabs"><a href="{% url 'login' %}" class="{% block tabin %}{% endblock %}">Login</a><a href="{% url 'signup' %}" class="{% block tabup %}{% endblock %}">Sign up</a></div>
+  {% block banner %}{% endblock %}
   <form class="f" method="post" novalidate>
     {% csrf_token %}
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
@@ -26,9 +27,10 @@
     {% endfor %}
     <button type="button" id="showPw" class="linkbtn">Show / hide password</button>
     <button class="pill" type="submit">{% block submit %}{% endblock %}</button>
+    <button class="pill ghost" type="submit" formaction="{% url 'guest_login' %}" formnovalidate>Guest login</button>
     <div class="swap">{% block swap %}{% endblock %}</div>
   </form>
-  <div class="fine">Camera frames are processed on your device only. Only your account and learning progress are stored.</div>
+  <div class="fine">Camera frames are processed on your device only. Only your account and learning progress are stored. Guest sessions need no password and are removed after a period of inactivity.</div>
 </div></div>
 <div id="toast"></div>
 <script type="module" src="{% static 'translator/js/common.js' %}"></script>
