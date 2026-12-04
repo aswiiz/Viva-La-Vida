@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Sriracha&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'translator/css/style.css' %}">
 </head>
-<body data-auth="{% if user.is_authenticated %}1{% else %}0{% endif %}" data-csrf="{{ csrf_token }}" data-progress-url="{% url 'api_progress' %}" data-model-url="{% static 'translator/model/viva19_mlp.json' %}" data-replay-url="{% static 'translator/model/viva19_replay.json' %}">
+<body data-signs-url="{% static 'translator/img/signs/' %}" data-auth="{% if user.is_authenticated %}1{% else %}0{% endif %}" data-csrf="{{ csrf_token }}" data-progress-url="{% url 'api_progress' %}" data-model-url="{% static 'translator/model/letters_lm.json' %}">
 {% with page=request.resolver_match.url_name %}
 <div id="msgs" hidden>{% for m in messages %}<span>{{ m }}</span>{% endfor %}</div>
 
@@ -18,9 +18,10 @@
   <aside>
     <div class="dh"><span class="script"><img src="{% static 'translator/img/logo.svg' %}" alt="">viva la vida</span><button id="closeD" data-i="x" aria-label="Close menu"></button></div>
     <a class="mi {% if page == 'home' %}on{% endif %}" href="{% url 'home' %}" data-i="home"><span>Home<small>Live translation</small></span></a>
-    <a class="mi {% if page == 'practice' %}on{% endif %}" href="{% url 'practice' %}" data-i="hand"><span>Practice<small>Train your signs</small></span></a>
-    <a class="mi {% if page == 'dictionary' %}on{% endif %}" href="{% url 'dictionary' %}" data-i="book"><span>Dictionary<small>All supported signs</small></span></a>
+    <a class="mi {% if page == 'practice' %}on{% endif %}{% if is_guest %} lock{% endif %}" href="{% url 'practice' %}" data-i="hand"><span>Practice<small>{% if is_guest %}Account required{% else %}Train your signs{% endif %}</small></span></a>
+    <a class="mi {% if page == 'dictionary' %}on{% endif %}{% if is_guest %} lock{% endif %}" href="{% url 'dictionary' %}" data-i="book"><span>Dictionary<small>{% if is_guest %}Account required{% else %}All supported signs{% endif %}</small></span></a>
     <a class="mi {% if page == 'account' %}on{% endif %}" href="{% url 'account' %}" data-i="user"><span>Account<small>Your name &amp; progress</small></span></a>
+    {% if user.is_staff or user.is_superuser %}<a class="mi {% if page == 'admin_panel' or page == 'admin_user_detail' %}on{% endif %}" href="{% url 'admin_panel' %}" data-i="gear"><span>Admin Panel<small>Users &amp; feedback</small></span></a>{% endif %}
     <div class="sp"></div><div class="hr"></div>
     <button class="mi s" id="mShare" data-i="share">Share app</button>
     <button class="mi s" id="mHelp" data-i="help">Help &amp; tips</button>
@@ -46,8 +47,8 @@
 
 <nav class="bot">
   <a href="{% url 'home' %}" data-i="home" class="{% if page == 'home' %}on{% endif %}">Home</a>
-  <a href="{% url 'practice' %}" data-i="hand" class="{% if page == 'practice' %}on{% endif %}">Practice</a>
-  <a href="{% url 'dictionary' %}" data-i="book" class="{% if page == 'dictionary' %}on{% endif %}">Dictionary</a>
+  <a href="{% url 'practice' %}" data-i="hand" class="{% if page == 'practice' %}on{% endif %}{% if is_guest %} lock{% endif %}">Practice{% if is_guest %} 🔒{% endif %}</a>
+  <a href="{% url 'dictionary' %}" data-i="book" class="{% if page == 'dictionary' %}on{% endif %}{% if is_guest %} lock{% endif %}">Dictionary{% if is_guest %} 🔒{% endif %}</a>
   <a href="{% url 'account' %}" data-i="user" class="{% if page == 'account' or page == 'password_change' %}on{% endif %}">Account</a>
 </nav>
 <div id="toast"></div>

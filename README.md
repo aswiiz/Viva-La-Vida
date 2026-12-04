@@ -1,66 +1,60 @@
-# viva la vida – gesture translator (Django + Google AI Edge MediaPipe)
+# viva la vida - sign translator (Django + Google AI Edge MediaPipe)
 
-    pip install -r requirements.txt
-    python manage.py migrate
-    python manage.py runserver
+## Sign model v2 (landmark features) - read this first
 
-Open http://localhost:8000 (camera needs localhost or HTTPS, plus internet for the CDN + hand model).
+The browser now uses Google's MediaPipe **GestureRecognizer** (falls back to HandLandmarker) for the 21 landmarks, and `translator/static/translator/model/letters_lm.json`
+(267 features -> MLP) for the letters. Google's own gesture label (Thumb_Up, ILoveYou, Victory) is only used as agreement evidence: it can relax the acceptance
+gate for M/T/V when our model already chose the same label; it never overrides it. `?nogoogle=1` disables that.
 
-Pages
-| URL | Page |
-|---|---|
-| `/` | ALWAYS opens the login page `/login/` (Login + Guest login) – also when already signed in, where it adds a "Continue to the app" button |
-| `/home/` | The camera / translator page (needs sign-in) |
-| `/api/gesture-predict/` | POST (login required): `{"hands": [[[x,y]*21], ...]}` in pixels of the mirrored frame (or `{"features": [84 numbers]}`) → `{sign_id, sign_name, word, emoji, confidence}` using the trained model (`ml/inference.py`) |
-| `/login/`, `/signup/` | Django auth (username + password, min 6 chars) and **Guest login** (one tap, no password) |
-| `/guest/` | POST only – creates a guest account and signs it in (7-day session, max 30 per IP per hour) |
-| `/` | Home – live translation |
-| `/practice/` | Practice – progress is saved to the account (guests: this browser) |
-| `/dictionary/` | All 19 signs (🙌 uses two hands) |
-| `/account/` | Name, learned signs, speech toggle, change password, reset progress, sign out |
-| `/api/progress/` | JSON: learned sign ids only (login required) |
+Retrain: `python ml/train_viva.py` (about 30 s, uses `ml/data/viva_landmark_dataset.npz`, writes `letters_lm.json` and `ml/report_viva.txt`), then
+`python ml/make_parity_fixture.py` and `node --test tests/js/*.test.mjs`.
 
-Guest sign-in
-- "Guest login" creates a real Django user named `guest_xxxxxxxx` with an unusable password, so progress is saved on the server like any account.
-- A guest can press **Create account** (menu or Account page): the SAME user gets a username + password, so learned signs are kept.
-- A guest can still open `/login/` to sign in to an existing account. Leaving a guest session asks for confirmation (the guest cannot sign back in).
-- Remove abandoned guests: `python manage.py clean_guests --days 30` (run it from cron/a scheduler). Tests: `python manage.py test`.
+Measured (see `ml/report_viva.txt`): 94.6% top-1 on 205 held-out hands of the 22 letter classes (+-3%), baseline SVM on the same hands 89.3%; 3.9% of 51 real non-class
+hands falsely accepted; 0.1% of synthetic junk accepted. NOT measured: a different person or camera, left-handed users (hands in the dataset are ~94% one orientation;
+mirror augmentation covers it, untested on real left hands), a live webcam, and the Google model files (no network where this was built). M/P/T: only 4 live
+screenshots could be used to check the synthetic gestures (3/4 correct).
 
-Layout: `translator/templates/translator/*.html`, `translator/static/translator/{css,js,img}`.
-JS modules: `signs.js` (gestures), `engine.js` (recognition rules + 2 s hold), `camera.js` (HandLandmarker), one module per page.
-The database (SQLite) stores accounts and learned sign ids only. Camera frames and landmarks never leave the browser.
-When you add a sign in `signs.js`, add its id to `translator/signs.py` too.
+Not for use: `ml/extract_landmarks.py` (recovers joints from drawn skeletons; its fist-like letters did not hold up against real landmarks, so its output is not used),
+`ml/train_letters.py` + `render.py` + `letters_mlp.json` (the old dot-map model, kept for rollback). `ml/train_landmarks.py` is the shared library of train_viva.py; its own
+`main()` (blocked CV for datasets with capture order) has never been run end to end.
 
-Recognition
-- `camera.js` mirrors the frame, runs MediaPipe **GestureRecognizer** (Google AI Edge `@mediapipe/tasks-vision`; its hand landmarks come from the same Hand Landmarker model as the official demo; official default confidence thresholds 0.5) (hand landmarks + Google's gesture classifier trained on real hands) for up to **2 hands** (21 landmarks + metric 3D world landmarks each) and smooths jitter for the gesture engine only. The on-screen skeleton is drawn like Google's official web demo: `DrawingUtils`, the library's `HAND_CONNECTIONS`, green connectors (#00FF00) and red landmarks (#FF0000), using the raw, unsmoothed landmarks.
-- `engine.js` decides finger/thumb state from 3D joint angles (independent of camera angle/distance); on-screen landmarks give directions.
-  Vulcan 🖖 = two finger pairs split apart; 🫲 = open hand sideways; 🙌 = two open upright hands held apart; 🤛 = a fist whose knuckles face the left of the screen (a right-facing fist is not a sign).
-- Fusion (`fuseHand` in `engine.js`): Google's classifier knows 7 gestures (fist, thumbs up/down, victory, I-love-you, pointing up, open palm). When it is confident it confirms or vetoes the matching rule result; when the rules are unsure and it is very confident it supplies the answer. Other signs (pointing sideways/down, horns, call, three, four, vulcan, left hand, two-hand signs) rely on the rules.
-- Trained model (`model.js` + `static/translator/model/gesture_mlp.json`; 2D landmark features only, depth is not used): a small neural network trained by `ml/train.py` on `ml/data/synthetic_landmarks.npz`. It is fused with the rules and Google's classifier: agreement keeps the sign, a confident disagreement becomes UNKNOWN, and a very confident model can fill in when the rules are unsure.
-- When two hands are visible only the two-hand rules apply; otherwise a pose it is unsure about is UNKNOWN.
-- A sign is accepted after 6 of the last 10 frames agree AND it is held 2 s (a hand dropout shorter than 0.4 s does not restart the hold); the same sign needs a release before it repeats.
-- Add `?debug=1` to any page URL to overlay the live readings of all three methods on the camera view. On `/practice/?debug=1` a report table appears (per sign: how often rules / Google / trained model / combined were right); use *Copy report* to share it.
-- Spurious second-hand detections no longer block single-hand signs: if the two hands are not a two-hand sign, each hand is read alone (a clearly larger hand wins over a smaller one).
-- Checked against a simulated 3D hand model (random rotation, left/right hands, noise): single-hand frame accuracy ~99 % at 0.25 cm
-  landmark noise; see ml/report.txt and the numbers in the chat summary.
+## Run (development)
+    ../start.sh            (or ..\start.bat on Windows)      # makes a virtualenv, installs Django, runs `migrate`, starts the server
+    # manual:  pip install -r requirements.txt && python manage.py migrate && python manage.py runserver 127.0.0.1:8000
+Open **http://127.0.0.1:8000** (or localhost). The camera only works on localhost/HTTPS and needs internet for the MediaPipe files (cdn.jsdelivr.net, storage.googleapis.com).
+`migrate` is required on a fresh folder: login, guest login and the camera page all use the database.
 
-Troubleshooting UNKNOWN: add `?debug=1` and read the `rule / google / mlp / fused` values; `&nogoogle=1` ignores Google's classifier and `&nomodel=1` ignores the trained model, so you can see which stage turns a sign into UNKNOWN (e.g. `/?debug=1&nomodel=1&nogoogle=1` = rules only).
+## Signs
+26 slots, each with a phrase (`../SIGNS.md`, `../SIGNS.pdf`). 22 use the ASL handshape of their letter; **M = thumbs up, P = rock sign, T = I love you** are custom gestures
+learned from live screenshots (`ml/data/custom/`), **S = both hands open and raised** (rule in `js/engine.js`). Hold a sign steady for 1.5 s to add its phrase.
+J and Z are motion letters in ASL: only their static handshape is recognised (no trajectory tracking).
 
-Debug: open any camera page with `?debug=1` (for example `/?debug=1`) to overlay the live readings (finger states T/I/M/R/P, thumb and spread values, raw label).
+## How recognition works
+MediaPipe HandLandmarker (2 hands, GPU -> CPU fallback) -> 21 landmarks -> `js/model.js` draws them as a bbox-normalised 32x32 dot map -> MLP (1024-256-128-26: 24 letters, M/P/T custom, plus a NONE class)
+-> acceptance gate (confidence >= 0.7, margin to runner-up >= 0.4, entropy <= 0.4; thresholds are stored in the model JSON) -> `js/engine.js` (6 of the last 10 frames agree, held 1.5 s, needs a release to repeat).
 
-Machine learning (`ml/`)
-- `python ml/make_dataset.py` rebuilds the synthetic dataset (see `ml/DATASET.md`); `python ml/train.py` trains and exports the browser model + `ml/report.txt`.
-- **On-device training (best way to get more accurate):** on `/collect/` record every sign 3+ times (both hands; one take = 40 frames) plus the `none` class, then press **Train on my recordings**. `static/translator/js/train.js` fine-tunes the shipped network on your samples in the browser (30-60 s, nothing leaves the device) with a small simulated replay set (`synthetic_replay.json`) so unrecorded signs do not drift. The new model is kept only if it scores at least as well as the default on a take it has not seen; it is stored in this browser (`localStorage`, key `vlv_user_model`) and used on every page. *Use default model* removes it; `?debug=1` shows `model: device|default`.
-- `/collect/` (hidden page) records REAL landmark samples; export the JSON into `ml/data/real/` and run `python ml/train.py --real "data/real/*.json"`.
-- `pip install -r ml/requirements-ml.txt` (numpy, scikit-learn) – separate from the Django requirements.
+## Training and audit (`ml/`)
+    pip install -r ml/requirements-ml.txt
+    python ml/train_letters.py --data <path>/Data --export        # audit + retrain; writes ml/report.txt, ml/confusion_matrix.csv, the browser model JSON
+    # the run is long (~8 min): to run it in parts use --stage loo --fold 0..3, then --stage main --export
+    python ml/make_parity_fixture.py                               # refresh tests/fixtures/parity.json after retraining
+    python ml/build_signs.py && python ml/make_pdf.py              # regenerate signs.js / signs.py / SIGNS.md / SIGNS.pdf from ml/phrase_mappings_source.md
+To improve M/P/T: add more live screenshots (landmark overlay visible) to `ml/data/custom/m_thumbs_up`, `p_horns`, `t_love` and retrain.
 
-See `SIGNS.md` for the full list of signs and meanings.
+## Tests
+    python manage.py test                                          # Django tests (auth, guest, progress API, CSRF, escaping, headers)
+    python -m unittest discover -s tests -p "test_*.py" -v         # Django-free: static integrity, settings, middleware, ML (needs ml requirements)
+    node --expose-gc --test tests/js/*.test.mjs                    # browser modules: camera pipeline, engine timing, model parity, sentence/speech
+See `../AUDIT_REPORT.md` for what was actually run and what was NOT TESTED.
 
+## Production (HTTPS)
+    pip install -r requirements-prod.txt
+    export DJANGO_DEBUG=0 DJANGO_SECRET_KEY=<long random> DJANGO_ALLOWED_HOSTS=your.domain DJANGO_CSRF_TRUSTED_ORIGINS=https://your.domain
+    export DJANGO_BEHIND_PROXY=1        # only when a proxy/PaaS terminates TLS
+    python manage.py migrate && python manage.py collectstatic --noinput && gunicorn vivalavida.wsgi
+Production mode enforces HTTPS redirect, secure cookies and HSTS. The CSP header is **report-only** until verified in a browser with the camera.
 
-## Trained 19-sign model (from the Viva-La-Vida dataset + model kit)
-- Data: `ml/data/viva_19/*.csv` (2,280 rows, 120 per sign). Train / retrain: `cd ml && python train_viva19.py` (needs numpy, pandas, scikit-learn, joblib).
-- The dataset has ONE template per sign and no "none" class, so training also uses the project's simulated hands (`handsim.py`: many hand shapes, rolls, noise and "none") plus augmentation (tilt, finger bend, jitter, aspect change).
-- Features (`ml/viva19.py` = `static/translator/js/model.js`): 84 numbers, x/y only (the dataset's z is synthetic), relative to the right-most hand's wrist and divided by its palm size; the second hand is measured from the same wrist; a missing hand is zeros.
-- Outputs: `static/translator/model/viva19_mlp.json` (runs in the browser, used live by the camera), `viva19_replay.json` (on-device fine-tuning), `ml/viva19_model.joblib` + `ml/labels.json` (Django endpoint), `ml/viva19_report.txt` (accuracy report).
-- The browser model and scikit-learn agree on 300/300 test hands. The old 40-number model files (`gesture_mlp.json`, `synthetic_replay.json`) are no longer used.
-- Models saved with `joblib` depend on the scikit-learn version; if loading fails after upgrading it, run `python train_viva19.py` again.
+## Limits
+- ASL-letter accuracy (100 % on held-out images) comes from the same signers/backgrounds as the training images; unseen-user accuracy is NOT measured.
+- M/P/T are learned from 3-4 screenshots of one user: expect weaker generalisation to other hands/cameras.
+- Not tested with a real webcam, GPU/CPU delegates, or on a Chromebook; Django itself could not be run in the development sandbox.

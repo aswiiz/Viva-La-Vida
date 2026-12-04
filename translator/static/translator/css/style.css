@@ -77,6 +77,7 @@ nav.bot button.on{color:var(--g);font-weight:700}
 .f{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px}
 .f label{display:block;font-size:11px;letter-spacing:.2em;color:var(--mut);margin:10px 0 6px}
 .f input{border-radius:14px}
+.f textarea{background:#050c08;border:1px solid var(--line);color:var(--tx);border-radius:14px;padding:13px 16px;font:inherit;width:100%;resize:vertical;min-height:90px}
 .f .pill{width:100%;justify-content:center;border-radius:14px}
 .f .ghost{background:var(--card2);color:var(--tx);box-shadow:none;border:1px solid var(--line)}
 .fine{font-size:12px;color:var(--mut);margin-top:14px}.err{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
@@ -101,3 +102,31 @@ a.pill{display:flex;justify-content:center;width:100%;margin-top:10px;box-shadow
 form.card input,.f select{margin-bottom:2px}
 #app section{display:block}
 .card form .mi{width:100%}
+
+.mi.lock{opacity:.6}nav.bot a.lock{opacity:.55}
+
+.pimg{width:88px;height:88px;object-fit:contain;border-radius:16px;background:var(--card2);padding:6px}
+.dimg{width:48px;height:48px;object-fit:contain;vertical-align:middle}
+.det .em{width:52px}
+.sc{grid-template-columns:64px 1fr;align-items:center}
+.simg{width:64px;height:64px;object-fit:contain}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px}
+.chip img{width:28px;height:28px;object-fit:contain}
+
+.sent .acts a{margin-left:14px;cursor:pointer}
+@media (max-width:360px){.three button{font-size:12px;padding:14px 4px}#app{padding:10px 10px 110px}}
+@media (min-width:900px){#app{max-width:640px}}
+
+.legend{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:8px 0 2px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1.5px solid #fff}
+.ulist{display:grid;gap:8px}
+.uitem{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:var(--card2);border:1px solid var(--line)}
+.uitem.on{border-color:var(--g);background:var(--gd)}
+.uitem small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.umeta{text-align:right;font-size:12px;color:var(--mut);white-space:nowrap}
+.umeta span{display:block}
+.badge-off{font-size:11px;color:var(--red);border:1px solid var(--red);border-radius:999px;padding:1px 7px;margin-left:6px}
+.fblist{display:grid;gap:10px}
+.fbitem{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.fbhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.fbhead small{color:var(--mut);font-size:12px}
+.fbitem p{margin:0;font-size:14px;color:var(--tx);white-space:pre-wrap}

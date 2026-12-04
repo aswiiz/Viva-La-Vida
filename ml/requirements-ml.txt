@@ -1,2 +1,5 @@
-numpy
-scikit-learn
+numpy>=1.26
+scipy>=1.11
+opencv-python>=4.8
+scikit-learn>=1.5
+reportlab>=4.0   # only for ml/make_pdf.py

@@ -1,48 +1,40 @@
-// Trained gesture model (small MLP, 84 landmark numbers -> 18 single-hand signs + "both_palm" + "none"), run locally in the browser.
-// Trained by ml/train_viva19.py on the Viva-La-Vida 19-sign dataset (ml/data/viva_19) + simulated hands + augmentation.
-// Feature vector (same as ml/viva19.py features84): hand 1 = right-most hand on screen, hand 2 = the other one; every point is
-// relative to hand 1's wrist and divided by hand 1's palm size; a missing hand is zeros. Depth (z) is not used.
-// Coordinates are pixels of the MIRRORED frame (x*W, y*H) so the aspect ratio is right.
-const PALM = [5, 9, 13, 17];
-export function vectorOf(lm, W, H, lm2) {
-  const hands = [lm, lm2].filter(Boolean).map(h => h.map(p => [p.x * W, p.y * H])).sort((a, b) => b[0][0] - a[0][0]);
-  const v = new Float32Array(84), w = hands[0][0];
-  const size = PALM.reduce((s, i) => s + Math.hypot(hands[0][i][0] - w[0], hands[0][i][1] - w[1]), 0) / PALM.length || 1e-6;
-  hands.forEach((h, k) => { for (let i = 0; i < 21; i++) { v[k * 42 + i * 2] = (h[i][0] - w[0]) / size; v[k * 42 + i * 2 + 1] = (h[i][1] - w[1]) / size; } });
-  return v;
-}
-
-const KEY = 'vlv_user_model';   // model trained on this device from real recordings (see /collect/)
-const compatible = (a, b) => a && b && a.classes?.join() === b.classes?.join() && a.layers?.length === b.layers?.length
-  && a.layers.every((L, i) => L.in === b.layers[i].in && L.out === b.layers[i].out && L.W?.length === b.layers[i].W.length && L.b?.length === b.layers[i].b.length);
-function deviceModel(base) { try { const d = JSON.parse(localStorage.getItem(KEY)); return compatible(d, base) ? d : null; } catch { return null; } }
+// Sign model v2: a small MLP (267-256-128-26 incl. a NONE class) on ORDERED MediaPipe landmarks, trained by ml/train_landmarks.py, run locally in the browser.
+// Features (js/features.js == ml/features.py): normalised coordinates, all 210 joint distances, 15 finger-joint flexion cosines. Landmarks are converted to
+// isotropic pixel units (x*W, y*H) first, so the camera's aspect ratio never squashes the hand.
+import { features, N_FEATURES } from './features.js';
 
 export const mlp = {
-  ready: false, net: null, base: null, source: 'none',
+  ready: false, net: null, labels: [], mean: null, std: null, cvAccuracy: null, gate: { min_p: 0.6, min_margin: 0.3, max_entropy: 0.5 },
   async load(url) {
-    if (this.ready || !url || new URLSearchParams(location.search).has('nomodel')) return this.ready;   // ?nomodel=1 = rules (+Google) only
+    if (this.ready || !url) return this.ready;
     try {
-      this.base = await (await fetch(url)).json();
-      const dev = deviceModel(this.base);
-      this.setNet(dev || this.base, dev ? 'device' : 'default');
-    } catch (e) { console.warn('gesture model not loaded, using rules only', e); }
+      const d = await (await fetch(url)).json();
+      if (d.features !== N_FEATURES) throw new Error(`model expects ${d.features} features, browser computes ${N_FEATURES}`);
+      this.labels = d.labels; this.cvAccuracy = d.cv_accuracy; if (d.gate) this.gate = d.gate;
+      this.mean = Float64Array.from(d.mean); this.std = Float64Array.from(d.std);
+      this.net = d.W.map((W, l) => ({ in: W.length, out: W[0].length, W: Float32Array.from(W.flat()), b: Float32Array.from(d.b[l]) }));
+      this.ready = true;
+    } catch (e) { console.error('letter model not loaded', e); }
     return this.ready;
   },
-  setNet(net, source = 'default') { this.net = net; this.ready = true; this.source = source; },
-  saveDevice(net, info) { try { localStorage.setItem(KEY, JSON.stringify({ ...net, info })); } catch { return false; } this.setNet(net, 'device'); return true; },
-  deviceInfo() { try { return JSON.parse(localStorage.getItem(KEY))?.info || null; } catch { return null; } },
-  clearDevice() { try { localStorage.removeItem(KEY); } catch {} if (this.base) this.setNet(this.base, 'default'); },
-  predict(lm, W, H) {
+  // hint: lower-case label that an independent classifier (Google's GestureRecognizer) proposed. It can only RELAX the gate for a frame whose own top-1 equals
+  // the hint; it never changes which label wins.
+  predict(lm, W, H, hint = null) {
     if (!this.ready) return null;
-    let h = vectorOf(lm, W, H);
-    this.net.layers.forEach((L, li) => {
-      const o = new Float32Array(L.out);
-      for (let j = 0; j < L.out; j++) { let s = L.b[j]; const base = j * L.in; for (let i = 0; i < L.in; i++) s += L.W[base + i] * h[i]; o[j] = (li < this.net.layers.length - 1) ? Math.max(0, s) : s; }
+    const f = features(lm.map(p => [p.x * W, p.y * H]));
+    let h = new Float32Array(N_FEATURES); for (let i = 0; i < N_FEATURES; i++) h[i] = (f[i] - this.mean[i]) / this.std[i];
+    this.net.forEach((L, li) => {
+      const o = Float32Array.from(L.b);
+      for (let i = 0; i < L.in; i++) { const v = h[i]; if (v === 0) continue; const base = i * L.out; for (let j = 0; j < L.out; j++) o[j] += v * L.W[base + j]; }
+      if (li < this.net.length - 1) for (let j = 0; j < L.out; j++) if (o[j] < 0) o[j] = 0;
       h = o;
     });
-    const bi = this.net.classes.indexOf('both_palm'); if (bi >= 0) h[bi] = -Infinity;   // one hand can never be the two-hand sign
     const mx = Math.max(...h); let sum = 0; const e = Array.from(h, x => { const v = Math.exp(x - mx); sum += v; return v; });
-    let k = 0; for (let i = 1; i < e.length; i++) if (e[i] > e[k]) k = i;
-    return { label: this.net.classes[k], p: e[k] / sum };
+    const pr = e.map(v => v / sum); let k = 0; for (let i = 1; i < pr.length; i++) if (pr[i] > pr[k]) k = i;
+    let second = 0; for (let i = 0; i < pr.length; i++) if (i !== k && pr[i] > second) second = pr[i];
+    const entropy = -pr.reduce((a, v) => a + (v > 0 ? v * Math.log(v) : 0), 0) / Math.log(pr.length), margin = pr[k] - second;
+    const label = this.labels[k].toLowerCase(), agree = !!hint && hint === label, g = this.gate;
+    const mp = agree ? g.min_p * 0.8 : g.min_p, mm = agree ? g.min_margin * 0.6 : g.min_margin, me = agree ? Math.min(0.8, g.max_entropy * 1.2) : g.max_entropy;
+    return { label, p: pr[k], margin, entropy, probs: pr, agree, ok: this.labels[k] !== 'NONE' && pr[k] >= mp && margin >= mm && entropy <= me };
   }
 };

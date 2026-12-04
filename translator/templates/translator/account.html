@@ -17,6 +17,24 @@
     {% if not is_guest %}<a class="mi s" href="{% url 'password_change' %}" data-i="gear">Change password</a>{% endif %}
     <form method="post" onsubmit="return confirm('Reset all learned signs?')">{% csrf_token %}<input type="hidden" name="action" value="reset"><button class="mi s" data-i="reset">Reset progress</button></form>
     <form method="post" action="{% url 'logout' %}"{% if is_guest %} onsubmit="return confirm('Guest progress is lost when you leave unless you create an account. Leave anyway?')"{% endif %}>{% csrf_token %}<button class="mi s" data-i="out">{% if is_guest %}Leave guest session{% else %}Sign out{% endif %}</button></form></div>
+  {% if not is_guest %}
+  <form method="post" class="card f">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="feedback">
+    <div class="sec" style="margin:0 0 6px">Feedback</div>
+    <label for="fbName">NAME</label>
+    <input id="fbName" name="name" maxlength="100" required placeholder="Your name" value="{{ user.first_name }}">
+    <label for="fbText">FEEDBACK</label>
+    <textarea id="fbText" name="feedback" maxlength="2000" required placeholder="Share your feedback..."></textarea>
+    <button class="pill" type="submit">Send feedback</button>
+  </form>
+  {% else %}
+  <div class="card">
+    <div class="sec" style="margin:0 0 6px">Feedback</div>
+    <span style="color:var(--mut);font-size:14px">Log in with an account to send feedback.</span>
+    <a class="pill" href="{% url 'login' %}?next={% url 'account' %}">Sign in to give feedback</a>
+  </div>
+  {% endif %}
   <div class="card"><div class="sec" style="margin:0 0 6px">Privacy</div><span style="color:var(--mut);font-size:14px">Camera frames are processed on your device only. Only your account and learning progress are saved.</span></div>
 </section>
 {{ learned|json_script:"learned-data" }}

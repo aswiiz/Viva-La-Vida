@@ -1,35 +1,56 @@
-train samples 23040 (real recordings: 0)  |  test samples 5760 from 6 unseen simulated people
-accuracy on unseen simulated people: 98.1%
+== DATASET AUDIT (real data) ==
+images used per ASL letter: min 250 / max 250 over 22 letters (balanced); custom screenshots: M=4, P=3, T=3
+byte-identical duplicate images: 36 (0 groups span different labels)
+leakage check (nearest same-letter training map, L2): held-out median 1.80 vs train-to-train median 0.75; 0.0% of held-out maps are near-copies of a training map (captured bursts => optimistic score)
+signer ids are NOT in the dataset: unseen-user accuracy is NOT TESTED (only the screenshot leave-one-out below is user-independent evidence for M/P/T).
 
-per-class recall / precision:
-  fist       recall 100.0%  precision  96.8%
-  fist_l     recall 100.0%  precision  97.6%
-  thumb_up   recall 100.0%  precision  98.0%
-  thumb_dn   recall  99.6%  precision  97.2%
-  one_up     recall  99.6%  precision  97.6%
-  one_dn     recall  99.6%  precision 100.0%
-  one_l      recall  99.6%  precision  99.2%
-  one_r      recall 100.0%  precision  98.4%
-  victory    recall  99.2%  precision  97.5%
-  cross      recall  99.2%  precision  97.1%
-  love       recall  99.6%  precision  98.4%
-  horns      recall  99.6%  precision  97.2%
-  call       recall 100.0%  precision  98.0%
-  three      recall 100.0%  precision  98.0%
-  four       recall  99.2%  precision  95.2%
-  palm       recall  96.2%  precision  97.5%
-  vulcan     recall  99.2%  precision  97.1%
-  left_hand  recall 100.0%  precision  98.8%
-  none       recall  93.9%  precision  99.2%
+== CUSTOM GESTURES: leave-one-screenshot-out (real screenshots of ONE user; small sample) ==
+leave-one-screenshot-out accuracy: 9/10
+  held-out M: predicted M (p=1.00, margin=1.00, entropy=0.00)
+  held-out P: predicted P (p=1.00, margin=1.00, entropy=0.00)
+  held-out T: predicted T (p=1.00, margin=1.00, entropy=0.00)
+  held-out M: predicted M (p=1.00, margin=1.00, entropy=0.00)
+  held-out P: predicted P (p=1.00, margin=1.00, entropy=0.00)
+  held-out T: predicted T (p=0.86, margin=0.73, entropy=0.13)
+  held-out M: predicted M (p=1.00, margin=1.00, entropy=0.00)
+  held-out P: predicted P (p=1.00, margin=1.00, entropy=0.00)
+  held-out T: predicted T (p=1.00, margin=1.00, entropy=0.00)
+  held-out M: predicted L (p=0.75, margin=0.50, entropy=0.17)
 
-most frequent confusions (true -> predicted):
-  none -> four: 12
-  none -> fist: 8
-  none -> thumb_dn: 7
-  none -> horns: 7
-  palm -> vulcan: 6
-  none -> one_up: 6
-  none -> fist_l: 6
-  none -> thumb_up: 5
+== ASL LETTERS: held-out last 50 images per letter, 1100 images (same signers/backgrounds as training => optimistic) ==
+accuracy 100.00%   predicted as a custom gesture (M/P/T): 0
+              precision    recall  f1-score   support
 
-when the model is >= 90% sure (93% of frames) it is right 99.3% of the time
+           A      1.000     1.000     1.000        50
+           B      1.000     1.000     1.000        50
+           C      1.000     1.000     1.000        50
+           D      1.000     1.000     1.000        50
+           E      1.000     1.000     1.000        50
+           F      1.000     1.000     1.000        50
+           G      1.000     1.000     1.000        50
+           H      1.000     1.000     1.000        50
+           I      1.000     1.000     1.000        50
+           J      1.000     1.000     1.000        50
+           K      1.000     1.000     1.000        50
+           L      1.000     1.000     1.000        50
+           N      1.000     1.000     1.000        50
+           O      1.000     1.000     1.000        50
+           Q      1.000     1.000     1.000        50
+           R      1.000     1.000     1.000        50
+           U      1.000     1.000     1.000        50
+           V      1.000     1.000     1.000        50
+           W      1.000     1.000     1.000        50
+           X      1.000     1.000     1.000        50
+           Y      1.000     1.000     1.000        50
+           Z      1.000     1.000     1.000        50
+
+    accuracy                          1.000      1100
+   macro avg      1.000     1.000     1.000      1100
+weighted avg      1.000     1.000     1.000      1100
+
+confusions (true->predicted: count): none   (full matrix: ml/confusion_matrix.csv)
+
+== ACCEPTANCE GATE (confidence >= 0.7, margin >= 0.4, entropy <= 0.4) ==
+real held-out: correct predictions accepted 100.0%; wrong predictions rejected 100.0% (0 wrong); overall accepted-and-correct precision 100.00%
+custom-gesture held-out screenshots that pass the gate: 9/10
+SYNTHETIC invalid inputs (800 unseen random/collapsed/line/squashed dot clouds, same generators as the NONE class => optimistic): falsely accepted as a sign 15.9%; real hands wrongly called NONE: 0/1100. Real non-sign poses: false acceptance NOT TESTED.

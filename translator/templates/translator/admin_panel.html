@@ -1,0 +1,183 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Console · viva la vida</title>
+<link rel="icon" href="{% static 'translator/img/logo.svg' %}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'translator/css/admin.css' %}">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span>viva la vida</span>
+    <span class="tag">Admin Console</span>
+  </div>
+  <div class="top-actions">
+    <span>Signed in as <b>@{{ request.user.username }}</b></span>
+    <form method="post" action="{% url 'logout' %}" style="margin:0">
+      {% csrf_token %}
+      <button class="btn-out" type="submit">Sign out</button>
+    </form>
+  </div>
+</header>
+
+<main class="wrap">
+  {% if messages %}
+  <div class="alerts">
+    {% for m in messages %}
+    <div class="alert{% if m.tags %} {{ m.tags }}{% endif %}">{{ m }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <section class="kpis">
+    <div class="kpi"><b>{{ users|length }}</b><span>Registered users</span></div>
+    <div class="kpi"><b>{{ total_learned }}</b><span>Practiced sign records</span></div>
+    <div class="kpi"><b>{{ total_skipped }}</b><span>Skipped sign records</span></div>
+    <div class="kpi"><b>{{ all_feedback|length }}</b><span>Feedback submissions</span></div>
+  </section>
+
+  <div class="layout">
+    <aside class="card">
+      <h2>Users ({{ users|length }})</h2>
+      {% if users %}
+      <div class="ulist">
+        {% for u in users %}
+        <a class="uitem{% if selected_user and selected_user.pk == u.pk %} on{% endif %}" href="{% url 'admin_user_detail' u.pk %}">
+          <div>
+            <b>@{{ u.username }}</b>{% if u.first_name %} · {{ u.first_name }}{% endif %}{% if not u.is_active %}<span class="badge-off">Disabled</span>{% endif %}
+            <small>Last login: {% if u.last_login %}{{ u.last_login|date:"j M Y, H:i" }}{% else %}Never{% endif %}</small>
+          </div>
+          <div class="umeta">
+            <span>{{ u.learned_count }}/{{ sign_count }} learned</span>
+            <span>{{ u.skipped_count }} skip · {{ u.feedback_count }} fb</span>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty">No registered users yet.</p>
+      {% endif %}
+    </aside>
+
+    <div>
+      {% if selected_user %}
+      <div class="card">
+        <h2>User details</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <b style="font-size:20px">@{{ selected_user.username }}</b>{% if selected_user.first_name %} <span style="color:var(--mut)">({{ selected_user.first_name }})</span>{% endif %}
+            <div style="color:var(--mut);font-size:13px;margin-top:4px">
+              Joined {{ selected_user.date_joined|date:"j M Y" }} · Last login: {% if selected_user.last_login %}{{ selected_user.last_login|date:"j M Y, H:i" }}{% else %}Never{% endif %} · Status: {% if selected_user.is_active %}Active{% else %}Disabled{% endif %}
+            </div>
+          </div>
+          <a href="{% url 'admin_panel' %}" class="btn-out">All feedback</a>
+        </div>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <h2>Practice details ({{ learned_rows|length }}/{{ sign_count }})</h2>
+          {% if learned_rows %}
+          <div class="chips">
+            {% for row in learned_rows %}
+            <span class="chip ok">{{ row.sign_id|upper }} · {{ row.correct_count }}x</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="empty">No signs practiced yet.</p>
+          {% endif %}
+        </div>
+
+        <div class="card">
+          <h2>Skipped signs ({{ skipped_rows|length }})</h2>
+          {% if skipped_rows %}
+          <div class="chips">
+            {% for row in skipped_rows %}
+            <span class="chip skip">{{ row.sign_id|upper }} · skipped {{ row.skip_count }}x</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="empty">No skipped signs.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>User feedback ({{ feedback_rows|length }})</h2>
+        {% if feedback_rows %}
+        <div class="fblist">
+          {% for fb in feedback_rows %}
+          <div class="fbitem">
+            <div class="fbhead"><b>{{ fb.name }}</b><small>{{ fb.created_at|date:"j M Y, H:i" }}</small></div>
+            <p>{{ fb.feedback }}</p>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">No feedback submitted by this user.</p>
+        {% endif %}
+      </div>
+
+      <div class="two">
+        <form method="post" action="{% url 'admin_user_detail' selected_user.pk %}" class="card form-grid">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="edit">
+          <input type="hidden" name="user_id" value="{{ selected_user.pk }}">
+          <h2 style="margin-bottom:0">Edit user</h2>
+          <div>
+            <label for="admUser">USERNAME</label>
+            <input id="admUser" type="text" name="username" maxlength="150" required value="{{ selected_user.username }}">
+          </div>
+          <div>
+            <label for="admName">NAME</label>
+            <input id="admName" type="text" name="first_name" maxlength="30" placeholder="Display name" value="{{ selected_user.first_name }}">
+          </div>
+          <div>
+            <label for="admPass">NEW PASSWORD (OPTIONAL)</label>
+            <input id="admPass" type="password" name="new_password" placeholder="Leave blank to keep current password" autocomplete="new-password">
+          </div>
+          <label class="check-row">
+            <span>Account active</span>
+            <input type="checkbox" name="is_active"{% if selected_user.is_active %} checked{% endif %}>
+          </label>
+          <button class="btn-primary" type="submit">Save changes</button>
+        </form>
+
+        <form method="post" action="{% url 'admin_user_detail' selected_user.pk %}" class="card" onsubmit="return confirm('Delete user @{{ selected_user.username }} and all their progress and feedback?')">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="delete">
+          <input type="hidden" name="user_id" value="{{ selected_user.pk }}">
+          <h2>Delete user</h2>
+          <p class="empty" style="margin-bottom:14px">Permanently removes @{{ selected_user.username }}, their practice history, skipped signs, and feedback.</p>
+          <button class="btn-danger" type="submit">Delete user</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="card">
+        <h2>All feedback ({{ all_feedback|length }})</h2>
+        {% if all_feedback %}
+        <div class="fblist">
+          {% for fb in all_feedback %}
+          <div class="fbitem">
+            <div class="fbhead">
+              <span><b>{{ fb.name }}</b> <a href="{% url 'admin_user_detail' fb.user.pk %}" style="color:var(--accent)">(@{{ fb.user.username }})</a></span>
+              <small>{{ fb.created_at|date:"j M Y, H:i" }}</small>
+            </div>
+            <p>{{ fb.feedback }}</p>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">No feedback submitted yet. Select a user on the left to inspect their practice details and skipped signs.</p>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</main>
+</body>
+</html>

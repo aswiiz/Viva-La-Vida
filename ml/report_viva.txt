@@ -1,0 +1,24 @@
+== DATA: 1186 train / 262 val / 256 test real MediaPipe hands, 28 classes, ~42 train hands per class ==
+orientation: 94% of hands share one chirality => essentially one hand/signer; mirror augmentation is what covers left-handed users. Splits look random (no capture order): held-out numbers are optimistic.
+acceptance gate tuned on the VALIDATION set: {'min_p': 0.9, 'min_margin': 0.2, 'max_entropy': 0.3}
+
+== TEST (256 hands, never used for tuning; +-2.8% at this size) ==
+NEW model, 179 hands of the 19 letter classes: top-1 accuracy 93.9%; correct AND accepted by the gate 93.9%; wrong-but-accepted 1.1%
+NEW model, 77 real hands that are NOT classes (real ASL M/P/S/T, Kaggle del/space): falsely accepted as a sign 3.9%  (old model: NOT TESTED before)
+per-letter test recall: A91 B100 C78 E100 F100 G100 H88 I86 J80 K100 L100 O100 Q100 R67 U91 V100 W100 Y100 Z100
+test confusions: C->NONE:2, R->U:2, I->P:1, U->NONE:1, J->I:1, H->NONE:1, R->X:1, A->NONE:1
+baseline RBF SVM on 63 xyz features, same 19-letter test hands: 89.4%
+OLD dot-map model on the same hands (cross-dataset for it): top-1 35.8%, correct and accepted 34.1%, accepted overall 74.9%
+SYNTHETIC degenerate landmark sets: falsely accepted 0.0%  (old dot-map model: 15.9%)
+
+== CUSTOM GESTURES M/P/T ==
+  live screenshots D: ordered skeleton recovered for 2/4
+  live screenshots M: ordered skeleton recovered for 2/4
+  live screenshots N: ordered skeleton recovered for 3/4
+  live screenshots P: ordered skeleton recovered for 1/3
+  live screenshots T: ordered skeleton recovered for 1/3
+  live screenshots X: ordered skeleton recovered for 6/6
+synthetic-only M/P/T on 15 real live screenshots: 9/15 correct, 7/15 also accepted by the gate  [previous model: 9/10 leave-one-out, trained ON them]
+real dataset letters (test) wrongly read as a custom gesture: D=0, M=0, N=1, P=1, T=0, X=1 of 179
+
+exported /tmp/final_asl_v2/proj/viva_la_vida_asl/django_project/ml/../translator/static/translator/model/letters_lm.json (2.17 MB); trained on 1448 real hands + 15 screenshots. 'cv_accuracy' in the file = model A's held-out test accuracy.
