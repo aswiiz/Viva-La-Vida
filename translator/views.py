@@ -26,6 +26,11 @@ def _learned(user):
     return list(LearnedSign.objects.filter(user=user).values_list("sign_id", flat=True)) if user.is_authenticated else []
 
 
+def ping(request):
+    """Lightweight keep-alive ping endpoint to prevent the host from sleeping."""
+    return JsonResponse({"status": "ok", "message": "pong"})
+
+
 MODEL_BACKEND = "django.contrib.auth.backends.ModelBackend"
 
 
